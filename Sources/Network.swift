@@ -73,7 +73,15 @@ class Network {
             return
         }
         
+        let startTime = Date() // Capture start time
+        
+        if let body = resource.requestBody {
+            print("Body : \(String(data: body, encoding: .utf8))")
+        }
+        
         URLSession.shared.dataTask(with: request) { (data, response, error) -> Void in
+            
+            let endTime = Date() // Capture end time
             guard let httpResponse = response as? HTTPURLResponse else {
                 
                 if let hasError = error {
@@ -83,6 +91,9 @@ class Network {
                 }
                 return
             }
+            let responseTime = endTime.timeIntervalSince(startTime)
+            print("API Response Time: \(responseTime) seconds")
+            
             guard httpResponse.statusCode == 200 else {
                 failure(.notOKStatusCode(statusCode: httpResponse.statusCode), data, response)
                 return
