@@ -1502,20 +1502,17 @@ extension MixpanelInstance {
      
      This method is used to opt out tracking. This causes all events and people request no longer
      to be sent back to the Mixpanel server.
+     
+     Note: This is a local opt-out state. Previously queued data is retained on device and will not
+     be flushed while opted out.
      */
     public func optOutTracking() {
         trackingQueue.async { [weak self] in
             guard let self = self else { return }
-            if self.people.distinctId != nil {
-                self.people.deleteUser()
-                self.people.clearCharges()
-                self.flush()
-            }
-            self.readWriteLock.write { [weak self] in
-                guard let self = self else {
-                    return
-                }
-                
+            
+            // Set the opt-out flag first so no further records are enqueued while we reset local state.
+            self.readWriteLock.write {
+                self.optOutStatus = true
                 self.alias = nil
                 self.people.distinctId = nil
                 self.userId = nil
@@ -1523,15 +1520,10 @@ extension MixpanelInstance {
                 self.distinctId = self.addPrefixToDeviceId(deviceId: self.anonymousId)
                 self.hadPersistedDistinctId = true
                 self.superProperties = InternalProperties()
-                MixpanelPersistence.saveTimedEvents(timedEvents: InternalProperties(), instanceName: self.name)
+                self.timedEvents = InternalProperties()
             }
             self.archive()
-            self.readWriteLock.write {
-                self.optOutStatus = true
-            }
-            self.readWriteLock.read {
-                MixpanelPersistence.saveOptOutStatusFlag(value: self.optOutStatus!, instanceName: self.name)
-            }
+            MixpanelPersistence.saveOptOutStatusFlag(value: true, instanceName: self.name)
             
         }
     }
